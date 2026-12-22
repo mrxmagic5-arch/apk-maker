@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M.F APK Maker</title>
+<style>
+body{font-family:system-ui;background:#111;color:#eee;max-width:460px;margin:auto;padding:16px}
+input,select,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px solid #444;background:#1c1c1c;color:#eee;font-size:16px}
+button{background:#e0a800;color:#000;font-weight:bold;border:0}button:disabled{opacity:.5}
+a{color:#6cf}#log{white-space:pre-wrap;line-height:1.8}
+.btn{display:block;background:#333;color:#fff;padding:14px;border-radius:8px;text-align:center;text-decoration:none;margin:6px 0}
+</style>
+</head><body><h2>حوّل لعبتك HTML إلى APK</h2>
+<div id="setup">
+<p>أول مرة بس:</p>
+<a class="btn" target="_blank" href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=apk-maker">١) هات المفتاح (انزل تحت واضغط Generate token وانسخه)</a>
+<button id="paste" type="button">٢) الصق المفتاح</button>
+<input id="token" type="password" dir="ltr" placeholder="أو الصقه هنا بإيدك">
+</div>
+<p id="ok" hidden="">✅ حسابك متوصل — <a href="#" id="change">تغيير</a></p>
+<button id="site" type="button">🌐 اعملها موقع برابط</button>
+<label>٣) ملف اللعبة (لحد 2GB — اختاره والباقي لوحده)</label><input id="file" type="file" accept=".html,.htm">
+<label>صورة اللعبة (أيقونة وشاشة التحميل) — اختارها قبل ملف اللعبة</label><input id="img" type="file" accept="image/*">
+<details><summary>إعدادات اختيارية</summary>
+<label>اسم اللعبة</label><input id="name" value="My Game">
+<label>معرف بالإنجليزي (ثابت لكل لعبة)</label><input id="id" value="mygame" dir="ltr">
+<label>اتجاه الشاشة</label><select id="rot"><option value="sensorLandscape">عرضي</option><option value="portrait">طولي</option></select>
+</details>
+<button id="go">اعمل APK</button>
+<progress id="bar" max="100" value="0" style="width:100%;height:18px" hidden=""></progress>
+<div id="log"></div>
+<script>
+const SELF='<!doctype html>\n'+document.documentElement.outerHTML;
+const $=i=>document.getElementById(i), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const say=t=>$('log').textContent=t;
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const YML=new TextDecoder().decode(Uint8Array.from(atob('bmFtZTogSFRNTCB0byBBUEsKb246CiAgd29ya2Zsb3dfZGlzcGF0Y2g6CnBlcm1pc3Npb25zOgogIGNvbnRlbnRzOiB3cml0ZQplbnY6CiAgQVBQX05BTUU6ICJNeSBHYW1lIiAgICAgICAgICAgICAgIyDYp9iz2YUg2KfZhNiq2LfYqNmK2YIKICBBUFBfSUQ6ICJjb20ubWYubXlnYW1lIiAgICAgICAgICAjINmF2LnYsdmBINmB2LHZitivINmE2YPZhCDZhNi52KjYqQogIE9SSUVOVEFUSU9OOiAic2Vuc29yTGFuZHNjYXBlIiAgICMg2KPZiCBwb3J0cmFpdApqb2JzOgogIGJ1aWxkOgogICAgcnVucy1vbjogdWJ1bnR1LWxhdGVzdAogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0aW9ucy9jaGVja291dEB2NAogICAgICAtIHVzZXM6IGFjdGlvbnMvc2V0dXAtamF2YUB2NAogICAgICAgIHdpdGg6IHsgZGlzdHJpYnV0aW9uOiB0ZW11cmluLCBqYXZhLXZlcnNpb246ICcxNycgfQogICAgICAtIHVzZXM6IGdyYWRsZS9hY3Rpb25zL3NldHVwLWdyYWRsZUB2NAogICAgICAgIHdpdGg6IHsgZ3JhZGxlLXZlcnNpb246ICc4LjcnIH0KICAgICAgLSBuYW1lOiBKb2luIGdhbWUgcGFydHMKICAgICAgICBydW46IHwKICAgICAgICAgIGdpdCBmZXRjaCAtLWRlcHRoIDEgb3JpZ2luIGdhbWUKICAgICAgICAgIG1rZGlyIHBhcnRzICYmIGdpdCBhcmNoaXZlIEZFVENIX0hFQUQgfCB0YXIgLXggLUMgcGFydHMKICAgICAgICAgIGNhdCBwYXJ0cy9wKiA+IGdhbWUuaHRtbAogICAgICAgICAgaWYgWyAtZiBwYXJ0cy9pY29uLnBuZyBdOyB0aGVuIGNwIHBhcnRzL2ljb24ucG5nIGljb24ucG5nOyBmaQogICAgICAgICAgcm0gLXJmIHBhcnRzCiAgICAgIC0gbmFtZTogR2VuZXJhdGUgZGF0YS56aXAgYW5kIEFuZHJvaWQgcHJvamVjdAogICAgICAgIHJ1bjogfAogICAgICAgICAgY2F0ID4gZ2VuLnB5IDw8J0VPRicKICAgICAgICAgIGltcG9ydCBvcywgcmUsIHppcGZpbGUsIHVybGxpYi5yZXF1ZXN0CiAgICAgICAgICBmcm9tIHhtbC5zYXguc2F4dXRpbHMgaW1wb3J0IHF1b3RlYXR0cgogICAgICAgICAgRSA9IG9zLmVudmlyb24KICAgICAgICAgIGFpZCwgbiA9IEVbJ0FQUF9JRCddLCBFWydHSVRIVUJfUlVOX05VTUJFUiddCiAgICAgICAgICB1cmwgPSBmImh0dHBzOi8vZ2l0aHViLmNvbS97RVsnR0lUSFVCX1JFUE9TSVRPUlknXX0vcmVsZWFzZXMvZG93bmxvYWQvdntufS9kYXRhLnppcCIKICAgICAgICAgIGh0bWwgPSBvcGVuKCdnYW1lLmh0bWwnLCBlbmNvZGluZz0ndXRmLTgnLCBlcnJvcnM9J3N1cnJvZ2F0ZWVzY2FwZScpLnJlYWQoKQogICAgICAgICAgbGlicyA9IHt9CiAgICAgICAgICBkZWYgZ3JhYihtKToKICAgICAgICAgICAgICB1ID0gbS5ncm91cCgyKQogICAgICAgICAgICAgIGlmIHUgbm90IGluIGxpYnM6CiAgICAgICAgICAgICAgICAgIG5hbWUgPSBmImxpYntsZW4obGlicyl9IiArICgnLmNzcycgaWYgJy5jc3MnIGluIHUgZWxzZSAnLmpzJykKICAgICAgICAgICAgICAgICAgcmVxID0gdXJsbGliLnJlcXVlc3QuUmVxdWVzdCh1LCBoZWFkZXJzPXsnVXNlci1BZ2VudCc6ICdNb3ppbGxhLzUuMCd9KQogICAgICAgICAgICAgICAgICBsaWJzW3VdID0gKG5hbWUsIHVybGxpYi5yZXF1ZXN0LnVybG9wZW4ocmVxKS5yZWFkKCkpCiAgICAgICAgICAgICAgcmV0dXJuIG0uZ3JvdXAoMSkgKyBsaWJzW3VdWzBdICsgbS5ncm91cCgzKQogICAgICAgICAgIyDYrdmF2ZHZhCDZhdmD2KrYqNin2Kog2KfZhNmAIENETiDYrNmI2Ycg2KfZhNiv2KfYqtinINi52LTYp9mGINiq2LTYqti62YQg2KPZiNmB2YTYp9mK2YYKICAgICAgICAgIGh0bWwgPSByZS5zdWIocicnJyg8c2NyaXB0XGJbXj5dKj9cc3NyYz1bIiddKShodHRwcz86Ly9bXiInXSspKFsiJ10pJycnLCBncmFiLCBodG1sKQogICAgICAgICAgaHRtbCA9IHJlLnN1YihyJycnKDxsaW5rXGJbXj5dKj9cc2hyZWY9WyInXSkoaHR0cHM/Oi8vW14iJ10rXC5jc3NbXiInXSopKFsiJ10pJycnLCBncmFiLCBodG1sKQogICAgICAgICAgd2l0aCB6aXBmaWxlLlppcEZpbGUoJ2RhdGEuemlwJywgJ3cnLCB6aXBmaWxlLlpJUF9ERUZMQVRFRCkgYXMgejoKICAgICAgICAgICAgICB6LndyaXRlc3RyKCdpbmRleC5odG1sJywgaHRtbC5lbmNvZGUoJ3V0Zi04JywgJ3N1cnJvZ2F0ZWVzY2FwZScpKQogICAgICAgICAgICAgIGZvciBuYW1lLCBib2R5IGluIGxpYnMudmFsdWVzKCk6CiAgICAgICAgICAgICAgICAgIHoud3JpdGVzdHIobmFtZSwgYm9keSkKCiAgICAgICAgICBkZWYgcHV0KHBhdGgsIHRleHQpOgogICAgICAgICAgICAgIG9zLm1ha2VkaXJzKG9zLnBhdGguZGlybmFtZShwYXRoKSBvciAnLicsIGV4aXN0X29rPVRydWUpCiAgICAgICAgICAgICAgb3BlbihwYXRoLCAndycsIGVuY29kaW5nPSd1dGYtOCcpLndyaXRlKHRleHQpCgogICAgICAgICAgcHV0KCdhcHAvc2V0dGluZ3MuZ3JhZGxlJywgJycnCiAgICAgICAgICBwbHVnaW5NYW5hZ2VtZW50IHsgcmVwb3NpdG9yaWVzIHsgZ29vZ2xlKCk7IG1hdmVuQ2VudHJhbCgpOyBncmFkbGVQbHVnaW5Qb3J0YWwoKSB9IH0KICAgICAgICAgIGRlcGVuZGVuY3lSZXNvbHV0aW9uTWFuYWdlbWVudCB7IHJlcG9zaXRvcmllcyB7IGdvb2dsZSgpOyBtYXZlbkNlbnRyYWwoKSB9IH0KICAgICAgICAgIGluY2x1ZGUgJzphcHAnCiAgICAgICAgICAnJycpCiAgICAgICAgICBwdXQoJ2FwcC9ncmFkbGUucHJvcGVydGllcycsICdhbmRyb2lkLnVzZUFuZHJvaWRYPXRydWVcbm9yZy5ncmFkbGUuanZtYXJncz0tWG14MmcgLURmaWxlLmVuY29kaW5nPVVURi04XG4nKQogICAgICAgICAgcHV0KCdhcHAvYXBwL2J1aWxkLmdyYWRsZScsIGYnJycKICAgICAgICAgIHBsdWdpbnMge3sgaWQgJ2NvbS5hbmRyb2lkLmFwcGxpY2F0aW9uJyB2ZXJzaW9uICc4LjUuMicgfX0KICAgICAgICAgIGFuZHJvaWQge3sKICAgICAgICAgICAgbmFtZXNwYWNlICd7YWlkfScKICAgICAgICAgICAgY29tcGlsZVNkayAzNAogICAgICAgICAgICBkZWZhdWx0Q29uZmlnIHt7IGFwcGxpY2F0aW9uSWQgJ3thaWR9JzsgbWluU2RrIDI0OyB0YXJnZXRTZGsgMzQ7IHZlcnNpb25Db2RlIHtufTsgdmVyc2lvbk5hbWUgJ3tufScgfX0KICAgICAgICAgIH19CiAgICAgICAgICBkZXBlbmRlbmNpZXMge3sgaW1wbGVtZW50YXRpb24gJ2FuZHJvaWR4LndlYmtpdDp3ZWJraXQ6MS4xMS4wJyB9fQogICAgICAgICAgJycnKQogICAgICAgICAgaWNvbiA9ICcnCiAgICAgICAgICBpZiBvcy5wYXRoLmV4aXN0cygnaWNvbi5wbmcnKToKICAgICAgICAgICAgICBvcy5tYWtlZGlycygnYXBwL2FwcC9zcmMvbWFpbi9yZXMvZHJhd2FibGUtbm9kcGknLCBleGlzdF9vaz1UcnVlKQogICAgICAgICAgICAgIG9zLnJlcGxhY2UoJ2ljb24ucG5nJywgJ2FwcC9hcHAvc3JjL21haW4vcmVzL2RyYXdhYmxlLW5vZHBpL2ljb24ucG5nJykKICAgICAgICAgICAgICBpY29uID0gJ2FuZHJvaWQ6aWNvbj0iQGRyYXdhYmxlL2ljb24iJwogICAgICAgICAgcHV0KCdhcHAvYXBwL3NyYy9tYWluL0FuZHJvaWRNYW5pZmVzdC54bWwnLCBmJycnPG1hbmlmZXN0IHhtbG5zOmFuZHJvaWQ9Imh0dHA6Ly9zY2hlbWFzLmFuZHJvaWQuY29tL2Fway9yZXMvYW5kcm9pZCI+CiAgICAgICAgICAgIDx1c2VzLXBlcm1pc3Npb24gYW5kcm9pZDpuYW1lPSJhbmRyb2lkLnBlcm1pc3Npb24uSU5URVJORVQiLz4KICAgICAgICAgICAgPGFwcGxpY2F0aW9uIHtpY29ufSBhbmRyb2lkOmxhYmVsPXtxdW90ZWF0dHIoRVsnQVBQX05BTUUnXSl9IGFuZHJvaWQ6aGFyZHdhcmVBY2NlbGVyYXRlZD0idHJ1ZSIgYW5kcm9pZDpsYXJnZUhlYXA9InRydWUiPgogICAgICAgICAgICAgIDxhY3Rpdml0eSBhbmRyb2lkOm5hbWU9Ii5NYWluQWN0aXZpdHkiIGFuZHJvaWQ6ZXhwb3J0ZWQ9InRydWUiCiAgICAgICAgICAgICAgICBhbmRyb2lkOnNjcmVlbk9yaWVudGF0aW9uPSJ7RVsnT1JJRU5UQVRJT04nXX0iCiAgICAgICAgICAgICAgICBhbmRyb2lkOmNvbmZpZ0NoYW5nZXM9Im9yaWVudGF0aW9ufHNjcmVlblNpemV8a2V5Ym9hcmRIaWRkZW4iCiAgICAgICAgICAgICAgICBhbmRyb2lkOnRoZW1lPSJAYW5kcm9pZDpzdHlsZS9UaGVtZS5Ob1RpdGxlQmFyLkZ1bGxzY3JlZW4iPgogICAgICAgICAgICAgICAgPGludGVudC1maWx0ZXI+PGFjdGlvbiBhbmRyb2lkOm5hbWU9ImFuZHJvaWQuaW50ZW50LmFjdGlvbi5NQUlOIi8+PGNhdGVnb3J5IGFuZHJvaWQ6bmFtZT0iYW5kcm9pZC5pbnRlbnQuY2F0ZWdvcnkuTEFVTkNIRVIiLz48L2ludGVudC1maWx0ZXI+CiAgICAgICAgICAgICAgPC9hY3Rpdml0eT4KICAgICAgICAgICAgPC9hcHBsaWNhdGlvbj4KICAgICAgICAgIDwvbWFuaWZlc3Q+JycnKQoKICAgICAgICAgIGphdmEgPSByJycnCiAgICAgICAgICBwYWNrYWdlIF9fSURfXzsKICAgICAgICAgIGltcG9ydCBhbmRyb2lkLmFwcC5BY3Rpdml0eTsKICAgICAgICAgIGltcG9ydCBhbmRyb2lkLm9zLkJ1bmRsZTsKICAgICAgICAgIGltcG9ydCBhbmRyb2lkLnZpZXcuR3Jhdml0eTsKICAgICAgICAgIGltcG9ydCBhbmRyb2lkLndlYmtpdC4qOwogICAgICAgICAgaW1wb3J0IGFuZHJvaWQud2lkZ2V0Lio7CiAgICAgICAgICBpbXBvcnQgYW5kcm9pZC5jb250ZW50LnJlcy5Db2xvclN0YXRlTGlzdDsKICAgICAgICAgIGltcG9ydCBhbmRyb2lkeC53ZWJraXQuV2ViVmlld0Fzc2V0TG9hZGVyOwogICAgICAgICAgaW1wb3J0IGphdmEuaW8uKjsKICAgICAgICAgIGltcG9ydCBqYXZhLm5ldC4qOwogICAgICAgICAgaW1wb3J0IGphdmEudXRpbC56aXAuKjsKCiAgICAgICAgICBwdWJsaWMgY2xhc3MgTWFpbkFjdGl2aXR5IGV4dGVuZHMgQWN0aXZpdHkgewogICAgICAgICAgICBUZXh0VmlldyBzdGF0dXM7CiAgICAgICAgICAgIFByb2dyZXNzQmFyIGJhcjsKICAgICAgICAgICAgRmlsZSBkaXI7CgogICAgICAgICAgICBAT3ZlcnJpZGUgcHJvdGVjdGVkIHZvaWQgb25DcmVhdGUoQnVuZGxlIGIpIHsKICAgICAgICAgICAgICBzdXBlci5vbkNyZWF0ZShiKTsKICAgICAgICAgICAgICBkaXIgPSBuZXcgRmlsZShnZXRGaWxlc0RpcigpLCAidl9fTl9fIik7CiAgICAgICAgICAgICAgaWYgKG5ldyBGaWxlKGRpciwgImluZGV4Lmh0bWwiKS5leGlzdHMoKSkgcGxheSgpOyBlbHNlIGRvd25sb2FkKCk7CiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIHZvaWQgc2F5KFN0cmluZyBzKSB7IHJ1bk9uVWlUaHJlYWQoKCkgLT4gc3RhdHVzLnNldFRleHQocykpOyB9CgogICAgICAgICAgICB2b2lkIGRvd25sb2FkKCkgewogICAgICAgICAgICAgIExpbmVhckxheW91dCBib3ggPSBuZXcgTGluZWFyTGF5b3V0KHRoaXMpOwogICAgICAgICAgICAgIGJveC5zZXRPcmllbnRhdGlvbihMaW5lYXJMYXlvdXQuVkVSVElDQUwpOwogICAgICAgICAgICAgIGJveC5zZXRQYWRkaW5nKDYwLCA0MCwgNjAsIDYwKTsKICAgICAgICAgICAgICBib3guc2V0QmFja2dyb3VuZENvbG9yKDB4RkYxMDEwMTQpOwogICAgICAgICAgICAgIFRleHRWaWV3IHRpdGxlID0gbmV3IFRleHRWaWV3KHRoaXMpOwogICAgICAgICAgICAgIHRpdGxlLnNldFRleHQoZ2V0QXBwbGljYXRpb25JbmZvKCkubG9hZExhYmVsKGdldFBhY2thZ2VNYW5hZ2VyKCkpKTsKICAgICAgICAgICAgICB0aXRsZS5zZXRUZXh0U2l6ZSgzNCk7CiAgICAgICAgICAgICAgdGl0bGUuc2V0VGV4dENvbG9yKDB4RkZFMEE4MDApOwogICAgICAgICAgICAgIHRpdGxlLnNldEdyYXZpdHkoR3Jhdml0eS5DRU5URVIpOwogICAgICAgICAgICAgIGJveC5hZGRWaWV3KHRpdGxlLCBuZXcgTGluZWFyTGF5b3V0LkxheW91dFBhcmFtcygtMSwgMCwgMSkpOwogICAgICAgICAgICAgIGlmIChnZXRBcHBsaWNhdGlvbkluZm8oKS5pY29uICE9IDApIHsKICAgICAgICAgICAgICAgIEltYWdlVmlldyBpbSA9IG5ldyBJbWFnZVZpZXcodGhpcyk7CiAgICAgICAgICAgICAgICBpbS5zZXRJbWFnZVJlc291cmNlKGdldEFwcGxpY2F0aW9uSW5mbygpLmljb24pOwogICAgICAgICAgICAgICAgYm94LmFkZFZpZXcoaW0sIG5ldyBMaW5lYXJMYXlvdXQuTGF5b3V0UGFyYW1zKC0xLCAwLCAzKSk7CiAgICAgICAgICAgICAgfQogICAgICAgICAgICAgIHN0YXR1cyA9IG5ldyBUZXh0Vmlldyh0aGlzKTsKICAgICAgICAgICAgICBzdGF0dXMuc2V0R3Jhdml0eShHcmF2aXR5LkNFTlRFUik7CiAgICAgICAgICAgICAgc3RhdHVzLnNldFRleHRTaXplKDE2KTsKICAgICAgICAgICAgICBzdGF0dXMuc2V0VGV4dENvbG9yKDB4RkZGRkZGRkYpOwogICAgICAgICAgICAgIHN0YXR1cy5zZXRUZXh0KCLYrNin2LHZiiDYp9mE2KfYqti12KfZhC4uLiIpOwogICAgICAgICAgICAgIGJveC5hZGRWaWV3KHN0YXR1cyk7CiAgICAgICAgICAgICAgYmFyID0gbmV3IFByb2dyZXNzQmFyKHRoaXMsIG51bGwsIGFuZHJvaWQuUi5hdHRyLnByb2dyZXNzQmFyU3R5bGVIb3Jpem9udGFsKTsKICAgICAgICAgICAgICBiYXIuc2V0UHJvZ3Jlc3NUaW50TGlzdChDb2xvclN0YXRlTGlzdC52YWx1ZU9mKDB4RkZFMEE4MDApKTsKICAgICAgICAgICAgICBib3guYWRkVmlldyhiYXIsIG5ldyBMaW5lYXJMYXlvdXQuTGF5b3V0UGFyYW1zKC0xLCA1MCkpOwogICAgICAgICAgICAgIHNldENvbnRlbnRWaWV3KGJveCk7CiAgICAgICAgICAgICAgZ2V0V2luZG93KCkuZ2V0RGVjb3JWaWV3KCkuc2V0U3lzdGVtVWlWaXNpYmlsaXR5KDU4OTQpOwogICAgICAgICAgICAgIG5ldyBUaHJlYWQoKCkgLT4gewogICAgICAgICAgICAgICAgdHJ5IHsKICAgICAgICAgICAgICAgICAgRmlsZSB6aXAgPSBuZXcgRmlsZShnZXRDYWNoZURpcigpLCAiZGF0YS56aXAiKTsKICAgICAgICAgICAgICAgICAgSHR0cFVSTENvbm5lY3Rpb24gYyA9IChIdHRwVVJMQ29ubmVjdGlvbikgbmV3IFVSTCgiX19VUkxfXyIpLm9wZW5Db25uZWN0aW9uKCk7CiAgICAgICAgICAgICAgICAgIGMuc2V0Q29ubmVjdFRpbWVvdXQoMjAwMDApOwogICAgICAgICAgICAgICAgICBjLnNldFJlYWRUaW1lb3V0KDMwMDAwKTsKICAgICAgICAgICAgICAgICAgaWYgKGMuZ2V0UmVzcG9uc2VDb2RlKCkgIT0gMjAwKSB0aHJvdyBuZXcgSU9FeGNlcHRpb24oIkhUVFAgIiArIGMuZ2V0UmVzcG9uc2VDb2RlKCkpOwogICAgICAgICAgICAgICAgICBsb25nIHRvdGFsID0gYy5nZXRDb250ZW50TGVuZ3RoTG9uZygpLCBkb25lID0gMDsKICAgICAgICAgICAgICAgICAgdHJ5IChJbnB1dFN0cmVhbSBpbiA9IGMuZ2V0SW5wdXRTdHJlYW0oKTsgT3V0cHV0U3RyZWFtIG91dCA9IG5ldyBGaWxlT3V0cHV0U3RyZWFtKHppcCkpIHsKICAgICAgICAgICAgICAgICAgICBieXRlW10gYnVmID0gbmV3IGJ5dGVbNjU1MzZdOwogICAgICAgICAgICAgICAgICAgIGZvciAoaW50IHIsIGxhc3QgPSAtMTsgKHIgPSBpbi5yZWFkKGJ1ZikpID4gMDsgKSB7CiAgICAgICAgICAgICAgICAgICAgICBvdXQud3JpdGUoYnVmLCAwLCByKTsKICAgICAgICAgICAgICAgICAgICAgIGRvbmUgKz0gcjsKICAgICAgICAgICAgICAgICAgICAgIGludCBwID0gdG90YWwgPiAwID8gKGludCkgKGRvbmUgKiAxMDAgLyB0b3RhbCkgOiAwOwogICAgICAgICAgICAgICAgICAgICAgaWYgKHAgIT0gbGFzdCkgewogICAgICAgICAgICAgICAgICAgICAgICBsYXN0ID0gcDsKICAgICAgICAgICAgICAgICAgICAgICAgZmluYWwgaW50IHBjID0gcDsKICAgICAgICAgICAgICAgICAgICAgICAgcnVuT25VaVRocmVhZCgoKSAtPiBiYXIuc2V0UHJvZ3Jlc3MocGMpKTsKICAgICAgICAgICAgICAgICAgICAgICAgc2F5KFN0cmluZy5mb3JtYXQoItiq2K3ZhdmK2YQg2KjZitin2YbYp9iqINin2YTZhNi52KjYqSAgJS4xZiAvICUuMWYgTUIgICglZCUlKSIsIGRvbmUgLyAxMDQ4NTc2LjAsIHRvdGFsIC8gMTA0ODU3Ni4wLCBwKSk7CiAgICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgIHNheSgi2KzYp9ix2Yog2KfZhNiq2KzZh9mK2LIuLi4iKTsKICAgICAgICAgICAgICAgICAgRmlsZSB0bXAgPSBuZXcgRmlsZShnZXRGaWxlc0RpcigpLCAidG1wIik7CiAgICAgICAgICAgICAgICAgIHRtcC5ta2RpcnMoKTsKICAgICAgICAgICAgICAgICAgdHJ5IChaaXBJbnB1dFN0cmVhbSB6ID0gbmV3IFppcElucHV0U3RyZWFtKG5ldyBGaWxlSW5wdXRTdHJlYW0oemlwKSkpIHsKICAgICAgICAgICAgICAgICAgICBieXRlW10gYnVmID0gbmV3IGJ5dGVbNjU1MzZdOwogICAgICAgICAgICAgICAgICAgIGZvciAoWmlwRW50cnkgZTsgKGUgPSB6LmdldE5leHRFbnRyeSgpKSAhPSBudWxsOyApIHsKICAgICAgICAgICAgICAgICAgICAgIEZpbGUgZiA9IG5ldyBGaWxlKHRtcCwgbmV3IEZpbGUoZS5nZXROYW1lKCkpLmdldE5hbWUoKSk7CiAgICAgICAgICAgICAgICAgICAgICB0cnkgKE91dHB1dFN0cmVhbSBvdXQgPSBuZXcgRmlsZU91dHB1dFN0cmVhbShmKSkgewogICAgICAgICAgICAgICAgICAgICAgICBmb3IgKGludCByOyAociA9IHoucmVhZChidWYpKSA+IDA7ICkgb3V0LndyaXRlKGJ1ZiwgMCwgcik7CiAgICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgIHppcC5kZWxldGUoKTsKICAgICAgICAgICAgICAgICAgaWYgKCF0bXAucmVuYW1lVG8oZGlyKSkgdGhyb3cgbmV3IElPRXhjZXB0aW9uKCJyZW5hbWUgZmFpbGVkIik7CiAgICAgICAgICAgICAgICAgIHJ1bk9uVWlUaHJlYWQodGhpczo6cGxheSk7CiAgICAgICAgICAgICAgICB9IGNhdGNoIChFeGNlcHRpb24gZSkgewogICAgICAgICAgICAgICAgICBzYXkoItmB2LTZhCDYp9mE2KrYrdmF2YrZhNiMINin2KrYo9mD2K8g2YXZhiDYp9mE2YbYqiDZiNin2LbYuti3INmE2YTZhdit2KfZiNmE2Kkg2KrYp9mG2YpcbiIgKyBlLmdldE1lc3NhZ2UoKSk7CiAgICAgICAgICAgICAgICAgIHJ1bk9uVWlUaHJlYWQoKCkgLT4gc3RhdHVzLnNldE9uQ2xpY2tMaXN0ZW5lcih2IC0+IGRvd25sb2FkKCkpKTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICB9KS5zdGFydCgpOwogICAgICAgICAgICB9CgogICAgICAgICAgICB2b2lkIHBsYXkoKSB7CiAgICAgICAgICAgICAgV2ViVmlldyB3ZWIgPSBuZXcgV2ViVmlldyh0aGlzKTsKICAgICAgICAgICAgICBXZWJTZXR0aW5ncyBzID0gd2ViLmdldFNldHRpbmdzKCk7CiAgICAgICAgICAgICAgcy5zZXRKYXZhU2NyaXB0RW5hYmxlZCh0cnVlKTsKICAgICAgICAgICAgICBzLnNldERvbVN0b3JhZ2VFbmFibGVkKHRydWUpOwogICAgICAgICAgICAgIHMuc2V0TWVkaWFQbGF5YmFja1JlcXVpcmVzVXNlckdlc3R1cmUoZmFsc2UpOwogICAgICAgICAgICAgIFdlYlZpZXdBc3NldExvYWRlciBsb2FkZXIgPSBuZXcgV2ViVmlld0Fzc2V0TG9hZGVyLkJ1aWxkZXIoKQogICAgICAgICAgICAgICAgLmFkZFBhdGhIYW5kbGVyKCIvZGF0YS8iLCBuZXcgV2ViVmlld0Fzc2V0TG9hZGVyLkludGVybmFsU3RvcmFnZVBhdGhIYW5kbGVyKHRoaXMsIGRpcikpLmJ1aWxkKCk7CiAgICAgICAgICAgICAgd2ViLnNldFdlYlZpZXdDbGllbnQobmV3IFdlYlZpZXdDbGllbnQoKSB7CiAgICAgICAgICAgICAgICBAT3ZlcnJpZGUgcHVibGljIFdlYlJlc291cmNlUmVzcG9uc2Ugc2hvdWxkSW50ZXJjZXB0UmVxdWVzdChXZWJWaWV3IHYsIFdlYlJlc291cmNlUmVxdWVzdCByKSB7CiAgICAgICAgICAgICAgICAgIHJldHVybiBsb2FkZXIuc2hvdWxkSW50ZXJjZXB0UmVxdWVzdChyLmdldFVybCgpKTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICB9KTsKICAgICAgICAgICAgICB3ZWIuc2V0V2ViQ2hyb21lQ2xpZW50KG5ldyBXZWJDaHJvbWVDbGllbnQoKSk7CiAgICAgICAgICAgICAgc2V0Q29udGVudFZpZXcod2ViKTsKICAgICAgICAgICAgICBnZXRXaW5kb3coKS5nZXREZWNvclZpZXcoKS5zZXRTeXN0ZW1VaVZpc2liaWxpdHkoNTg5NCk7CiAgICAgICAgICAgICAgd2ViLmxvYWRVcmwoImh0dHBzOi8vYXBwYXNzZXRzLmFuZHJvaWRwbGF0Zm9ybS5uZXQvZGF0YS9pbmRleC5odG1sIik7CiAgICAgICAgICAgIH0KICAgICAgICAgIH0KICAgICAgICAgICcnJwogICAgICAgICAgamF2YSA9IGphdmEucmVwbGFjZSgnX19JRF9fJywgYWlkKS5yZXBsYWNlKCdfX05fXycsIG4pLnJlcGxhY2UoJ19fVVJMX18nLCB1cmwpCiAgICAgICAgICBwdXQoZiJhcHAvYXBwL3NyYy9tYWluL2phdmEve2FpZC5yZXBsYWNlKCcuJywgJy8nKX0vTWFpbkFjdGl2aXR5LmphdmEiLCBqYXZhKQogICAgICAgICAgRU9GCiAgICAgICAgICBweXRob24zIGdlbi5weQogICAgICAtIG5hbWU6IEJ1aWxkIEFQSwogICAgICAgIHJ1bjogY2QgYXBwICYmIGdyYWRsZSBhc3NlbWJsZURlYnVnICYmIGNwIGFwcC9idWlsZC9vdXRwdXRzL2Fway9kZWJ1Zy9hcHAtZGVidWcuYXBrIC4uL2FwcC5hcGsKICAgICAgLSBuYW1lOiBQdWJsaXNoCiAgICAgICAgZW52OiB7IEdIX1RPS0VOOiAiJHt7IGdpdGh1Yi50b2tlbiB9fSIgfQogICAgICAgIHJ1bjogZ2ggcmVsZWFzZSBjcmVhdGUgInYkR0lUSFVCX1JVTl9OVU1CRVIiIGFwcC5hcGsgZGF0YS56aXAgLS10aXRsZSAiQnVpbGQgJEdJVEhVQl9SVU5fTlVNQkVSIiAtLW5vdGVzICJBUEsgKyBkYXRhIiAtLWxhdGVzdAo='),c=>c.charCodeAt(0)));
+async function api(path,method='GET',body){
+  const r=await fetch('https://api.github.com'+path,{method,cache:'no-store',
+    headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'},
+    body:body&&JSON.stringify(body)});
+  const d=r.status==204?{}:await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(r.status+' '+(d.message||''));e.status=r.status;throw e}
+  return d;
+}
+let shown=0;
+function pct(p){shown=Math.max(shown,Math.min(100,p));$('bar').hidden=false;$('bar').value=shown;return Math.floor(shown)+'%'}
+function upload(path,content,onp){return new Promise((ok,no)=>{
+  const x=new XMLHttpRequest();x.open('POST','https://api.github.com'+path);
+  x.setRequestHeader('Authorization','Bearer '+$('token').value.trim());
+  x.setRequestHeader('Accept','application/vnd.github+json');
+  x.upload.onprogress=e=>{if(e.lengthComputable)onp(e.loaded/e.total)};
+  x.onload=()=>x.status<300?ok(JSON.parse(x.responseText)):no(new Error('رفع: '+x.status));
+  x.onerror=()=>no(new Error('النت فصل أثناء الرفع'));
+  x.send(JSON.stringify({content,encoding:'base64'}));
+})}
+async function iconData(f){
+  const u=URL.createObjectURL(f), im=new Image(); im.src=u;
+  try{await im.decode()}finally{URL.revokeObjectURL(u)}
+  const m=Math.min(im.naturalWidth,im.naturalHeight), c=document.createElement('canvas');
+  c.width=c.height=512;
+  c.getContext('2d').drawImage(im,(im.naturalWidth-m)/2,(im.naturalHeight-m)/2,m,m,0,0,512,512);
+  return c.toDataURL('image/png').split(',')[1];
+}
+async function put(repo,path,content){
+  const dir=path.split('/').slice(0,-1).join('/');
+  let sha;
+  try{sha=(await api(`/repos/${repo}/contents/${dir}`)).find(f=>f.path==path)?.sha}catch(e){if(e.status!=404)throw e}
+  await api(`/repos/${repo}/contents/${path}`,'PUT',{message:'update '+path,content,sha});
+}
+$('go').onclick=async()=>{
+  const file=$('file').files[0], slug=$('id').value.toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(file&&file.size>2*1024**3) return say('الملف أكبر من 2GB');
+  if(!$('token').value||!file||!slug) return say('اكتب المفتاح والمعرف واختار الملف');
+  if($('go').disabled)return;
+  $('go').disabled=true; shown=0; pct(1);
+  try{await navigator.wakeLock.request('screen')}catch(e){}
+  try{
+    say('بيتصل بـ GitHub...');
+    const repo=(await api('/user')).login+'/apk-'+slug;
+    try{localStorage.setItem('gh',$('token').value.trim())}catch(e){}
+    try{await api('/user/repos','POST',{name:'apk-'+slug,auto_init:true})}catch(e){if(e.status!=422)throw e}
+    await sleep(3000);
+    const name=JSON.stringify($('name').value.replace(/[${}]/g,''));
+    const yml=YML.replace(/  push:\n    paths: \[game\.html\]\n/,'')
+      .replace(/APP_NAME: .*/,()=>'APP_NAME: '+name)
+      .replace(/APP_ID: .*/,`APP_ID: "com.mf.g${slug}"`)
+      .replace(/ORIENTATION: .*/,`ORIENTATION: "${$('rot').value}"`);
+    await put(repo,'.github/workflows/build.yml',b64(yml));
+    say('بيرفع اللعبة... ممكن ياخد شوية');
+    let icon,note='';
+    if($('img').files[0]){try{icon=await iconData($('img').files[0])}catch(e){note='⚠️ الصورة مش مقروءة (جرّب صورة تانية أو سكرين شوت منها)، اتعمل من غيرها.\n'}}
+    const key='parts:'+repo+':'+file.size+':'+file.lastModified;
+    let done=[];try{done=JSON.parse(localStorage.getItem(key))||[]}catch(e){}
+    const STEP=4*1024*1024, total=Math.ceil(file.size/STEP), tree=[];
+    for(let i=0;i<total;i++){
+      const show=f=>say(`بيرفع اللعبة ${pct((i+f)/total*60)}`); show(0);
+      if(done[i]){tree.push({path:'p'+String(i).padStart(5,'0'),mode:'100644',type:'blob',sha:done[i]});continue}
+      const content=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(file.slice(i*STEP,(i+1)*STEP))});
+      let blob;
+      for(let t=1;!blob;t++){
+        try{blob=await upload(`/repos/${repo}/git/blobs`,content,show)}
+        catch(e){if(t>=5)throw e;await sleep(t*5000)}
+      }
+      tree.push({path:'p'+String(i).padStart(5,'0'),mode:'100644',type:'blob',sha:blob.sha});
+      done[i]=blob.sha;try{localStorage.setItem(key,JSON.stringify(done))}catch(e){}
+    }
+    if(icon){const x=await api(`/repos/${repo}/git/blobs`,'POST',{content:icon,encoding:'base64'});tree.push({path:'icon.png',mode:'100644',type:'blob',sha:x.sha})}
+    const tr=await api(`/repos/${repo}/git/trees`,'POST',{tree}).catch(e=>{try{localStorage.removeItem(key)}catch(x){}throw e});
+    const cm=await api(`/repos/${repo}/git/commits`,'POST',{message:'game',tree:tr.sha,parents:[]});
+    try{await api(`/repos/${repo}/git/refs/heads/game`,'PATCH',{sha:cm.sha,force:true})}
+    catch(e){await api(`/repos/${repo}/git/refs`,'POST',{ref:'refs/heads/game',sha:cm.sha})}
+    const branch=(await api('/repos/'+repo)).default_branch;
+    const last=async()=>(await api(`/repos/${repo}/actions/workflows/build.yml/runs?per_page=1`)).workflow_runs[0];
+    let old;
+    for(let i=0;;i++){
+      try{old=(await last())?.id;await api(`/repos/${repo}/actions/workflows/build.yml/dispatches`,'POST',{ref:branch});try{localStorage.setItem('last',repo)}catch(e){}break}
+      catch(e){if(i>10)throw e;await sleep(3000)}
+    }
+    for(let i=0;i<3600;i++){
+      await sleep(1000);
+      say('بيبني الـ APK... '+pct(shown<60?60:shown+(99-shown)*0.008));
+      if(i%10) continue;
+      let run;
+      try{run=await last()}catch(e){continue}
+      if(!run||run.id==old||run.status!='completed') continue;
+      if(run.conclusion!='success'){say('البناء فشل، افتح الرابط وابعتلي صورة الخطأ:\n');link(run.html_url,'تفاصيل الخطأ');return}
+      pct(100);say(note+'✅ جاهز 100%\n');
+      link(`https://github.com/${repo}/releases/download/v${run.run_number}/app.apk`,'⬇️ تحميل APK');
+      return;
+    }
+    say('البناء طول، راجع تبويب Actions في GitHub');
+  }catch(e){say('حصل خطأ: '+e.message)}
+  finally{$('go').disabled=false}
+};
+function link(u,t){const a=document.createElement('a');a.href=u;a.textContent=t;a.target='_blank';$('log').append(a)}
+try{$('token').value=localStorage.getItem('gh')||''}catch(e){}
+$('file').onchange=()=>{
+  const f=$('file').files[0]; if(!f)return;
+  const n=f.name.replace(/\.html?$/i,'').replace(/\s*\(\d+\)$/,'').replace(/[_-]+/g,' ').trim()||'My Game';
+  $('name').value=n;
+  $('id').value=n.toLowerCase().replace(/[^a-z0-9]/g,'')||'game'+[...n].reduce((a,c)=>a+c.charCodeAt(0),0);
+  if($('token').value)$('go').click(); else say('الصق المفتاح (أول مرة بس) واضغط اعمل APK');
+};
+async function connect(){
+  if(!$('token').value.trim())return;
+  say('بيتأكد من المفتاح...');
+  try{await api('/user')}catch(e){$('setup').hidden=false;$('ok').hidden=true;return say('المفتاح مش شغال أو مفيش نت: '+e.message)}
+  try{localStorage.setItem('gh',$('token').value.trim())}catch(e){}
+  $('setup').hidden=true;$('ok').hidden=false;say('');
+  if($('file').files[0])$('go').click(); else lastBuild().catch(()=>{});
+}
+async function lastBuild(){
+  const repo=localStorage.getItem('last'); if(!repo)return;
+  const run=(await api(`/repos/${repo}/actions/workflows/build.yml/runs?per_page=1`)).workflow_runs[0];
+  if(!run||$('go').disabled)return;
+  if(run.status!='completed') return say('آخر APK لسه بيتبني على GitHub، افتح الصفحة تاني بعد شوية.');
+  if(run.conclusion=='success'){say('آخر APK جاهز:\n');link(`https://github.com/${repo}/releases/download/v${run.run_number}/app.apk`,'⬇️ تحميل APK')}
+  else{say('آخر بناء فشل:\n');link(run.html_url,'تفاصيل الخطأ')}
+}
+$('site').hidden=location.hostname.endsWith('github.io');
+$('site').onclick=async()=>{
+  try{
+    say('بينشر الموقع...');
+    const u=(await api('/user')).login, repo=u+'/apk-maker';
+    try{await api('/user/repos','POST',{name:'apk-maker',auto_init:true})}catch(e){if(e.status!=422)throw e}
+    await sleep(3000);
+    await put(repo,'index.html',b64(SELF));
+    const branch=(await api('/repos/'+repo)).default_branch;
+    try{await api(`/repos/${repo}/pages`,'POST',{source:{branch,path:'/'}})}catch(e){if(e.status!=409)throw e}
+    say('الموقع هيشتغل بعد دقيقة أو اتنين:\n');
+    const url=`https://${u.toLowerCase()}.github.io/apk-maker/`; link(url,url);
+  }catch(e){say('معرفتش أنشر الموقع: '+e.message)}
+};
+$('token').onchange=connect;
+$('paste').onclick=async()=>{
+  try{$('token').value=(await navigator.clipboard.readText()).trim();connect()}
+  catch(e){say('دوس مطولًا على الخانة واختار لصق');$('token').focus()}
+};
+$('change').onclick=e=>{e.preventDefault();$('setup').hidden=false;$('ok').hidden=true;$('token').value=''};
+connect();
+</script></body></html>
